@@ -119,9 +119,13 @@ export const login = async (req, res) => {
       return res.json({ success: false, message: "Invalid Password." });
     }
 
-    const token = jwt.sign({ id: user._id }, process.env.JWT_SECRET, {
-      expiresIn: "2h",
-    });
+    const token = jwt.sign(
+      { id: user._id, role: user.role },
+      process.env.JWT_SECRET,
+      {
+        expiresIn: "2h",
+      },
+    );
 
     res.cookie("token", token, {
       httpOnly: true,
@@ -159,14 +163,14 @@ export const logout = async (req, res) => {
 };
 
 export const sendVerifyOtp = async (req, res) => {
-  const { userId } = req.body;
+  const { id } = req.user;
 
-  if (!userId) {
+  if (!id) {
     return res.json({ success: false, message: "Missing Details. " });
   }
 
   try {
-    const user = await userModel.findById(userId);
+    const user = await userModel.findById(id);
 
     if (!user) {
       return res.json({ success: false, message: "User not found" });
@@ -213,12 +217,13 @@ The Vi-SlideS Team`,
 };
 
 export const verifyEmail = async (req, res) => {
-  const { userId, otp } = req.body;
-  if (!userId || !otp) {
+  const { id } = req.user;
+  const { otp } = req.body;
+  if (!id || !otp) {
     return res.json({ success: false, message: "Missing Details. " });
   }
   try {
-    const user = await userModel.findById(userId);
+    const user = await userModel.findById(id);
     if (!user) {
       return res.json({ success: false, message: "User not found" });
     }
@@ -226,7 +231,10 @@ export const verifyEmail = async (req, res) => {
       return res.json({ success: false, message: "Invalid Otp" });
     }
     if (user.verifyOtpExpireAt < Date.now()) {
-      return res.json({ sucess: false, message: "OTP Expired" });
+      user.verifyOtp = "";
+      user.verifyOtpExpireAt = 0;
+      await user.save();
+      return res.json({ success: false, message: "OTP Expired" });
     }
 
     user.isAccountVerified = true;
@@ -243,7 +251,10 @@ export const verifyEmail = async (req, res) => {
 
 export const isAuthenticated = async (req, res) => {
   try {
-    return res.json({ success: true,message:"User has been successfully verified."});
+    return res.json({
+      success: true,
+      message: "User has been successfully verified.",
+    });
   } catch (error) {
     res.json({ success: false, message: error.message });
   }
@@ -316,6 +327,9 @@ export const resetPassword = async (req, res) => {
       return res.json({ success: false, message: "Invalid Otp" });
     }
     if (user.resetOtpExpiresAt < Date.now()) {
+      user.resetOtp = "";
+      user.resetOtpExpiresAt = 0;
+      await user.save();
       return res.json({ success: false, message: "Otp Expired" });
     }
     const hashedPassword = await bcrypt.hash(newPassword, 10);
@@ -329,7 +343,36 @@ export const resetPassword = async (req, res) => {
       success: true,
       message: "Password has been reset successfully",
     });
-  } catch (eroor) {
-    res.json({ success: false, message: error.message });
+  } catch (error) {
+    return res.json({ success: false, message: error.message });
+  }
+};
+
+export const getProfile = async (req, res) => {
+  try {
+    const userId = req.user.id; // comes from auth middleware
+
+    const user = await userModel
+      .findById(userId)
+      .select(
+        "-password -verifyOtp -resetOtp -verifyOtpExpireAt -resetOtpExpiresAt",
+      );
+
+    if (!user) {
+      return res.json({
+        success: false,
+        message: "User not found",
+      });
+    }
+
+    res.json({
+      success: true,
+      user,
+    });
+  } catch (err) {
+    res.json({
+      success: false,
+      message: err.message,
+    });
   }
 };

@@ -11,16 +11,15 @@ const userAuth = async (req, res, next) => {
 
   try {
     const tokenDecode = jwt.verify(token, process.env.JWT_SECRET);
-     if (!tokenDecode.id || !tokenDecode.role) {
+    if (!tokenDecode.id || !tokenDecode.role) {
       return res.status(401).json({
         success: false,
         message: "Invalid token",
       });
     }
 
-
-    if (tokenDecode.id) {
-      req.body.userId = tokenDecode.id;
+    if (tokenDecode) {
+      req.user = tokenDecode;
     } else {
       return res.json({
         success: false,

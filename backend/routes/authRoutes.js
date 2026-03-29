@@ -8,6 +8,7 @@ import {
   sendResetOtp,
   sendVerifyOtp,
   verifyEmail,
+  getProfile,
 } from "../controller/authController.js";
 import userAuth from "../middleware/userAuth.js";
 
@@ -21,5 +22,6 @@ authRouter.post("/verify-account", userAuth, verifyEmail);
 authRouter.post("/is-auth", userAuth, isAuthenticated);
 authRouter.post("/send-reset-otp", sendResetOtp);
 authRouter.post("/reset-password", resetPassword);
+authRouter.get("/profile", userAuth, getProfile);
 
 export default authRouter;
